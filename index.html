@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSI-NSO Dashboard - โครงการผู้ป่วยออร์โธปิดิกส์หลังการผ่าตัดเปลี่ยนข้อสะโพก</title>
+    
+    <!-- External Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/dashboard-styles.css">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .chart-container {
+            position: relative;
+            height: 400px;
+            width: 100%;
+        }
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 12px;
+            padding: 1.5rem;
+            color: white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .section-card {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            border: 1px solid #e5e7eb;
+        }
+        .kpi-card {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            border-radius: 10px;
+            padding: 1.25rem;
+            color: white;
+            text-align: center;
+        }
+        .risk-card {
+            background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+            border-radius: 10px;
+            padding: 1.25rem;
+            color: white;
+            text-align: center;
+        }
+        .outcome-card {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            border-radius: 10px;
+            padding: 1.25rem;
+            color: #374151;
+            text-align: center;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center">
+                    <i class="fas fa-chart-line text-2xl text-blue-600 mr-3"></i>
+                    <div>
+                        <h1 class="text-2xl font-bold text-gray-900">SSI-NSO Dashboard</h1>
+                        <p class="text-sm text-gray-600">โครงการผู้ป่วยออร์โธปิดิกส์หลังการผ่าตัดเปลี่ยนข้อสะโพก (Total Hip Arthroplasty)</p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="flex items-center space-x-2 mb-2 no-print">
+                        <button onclick="dashboardUtils.refresh()" class="interactive-button text-xs px-3 py-1" title="รีเฟรชข้อมูล (Ctrl+R)">
+                            <i class="fas fa-sync-alt mr-1"></i> รีเฟรช
+                        </button>
+                        <button onclick="dashboardUtils.exportData()" class="interactive-button text-xs px-3 py-1" title="ส่งออกข้อมูล (Ctrl+S)">
+                            <i class="fas fa-download mr-1"></i> Export
+                        </button>
+                        <button onclick="dashboardUtils.printDashboard()" class="interactive-button text-xs px-3 py-1" title="พิมพ์ Dashboard (Ctrl+P)">
+                            <i class="fas fa-print mr-1"></i> Print
+                        </button>
+                    </div>
+                    <p class="text-sm text-gray-600">อัพเดทล่าสุด: <span id="lastUpdate" class="font-medium"></span></p>
+                    <p class="text-xs text-gray-500">จำนวนผู้ป่วยทั้งหมด: <span id="totalPatients" class="font-bold text-blue-600">50 คน</span></p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Tab Navigation -->
+    <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div class="border-b border-gray-200">
+            <ul class="flex flex-wrap -mb-px text-sm font-medium text-center" role="tablist">
+                <li class="mr-2" role="presentation">
+                    <button class="tab-button active inline-block p-4 border-b-2 border-blue-600 text-blue-600 rounded-t-lg" 
+                            onclick="switchTab('dashboard')" 
+                            role="tab" 
+                            aria-controls="dashboard-tab" 
+                            aria-selected="true">
+                        <i class="fas fa-chart-pie mr-2"></i>Dashboard Overview
+                    </button>
+                </li>
+                <li class="mr-2" role="presentation">
+                    <button class="tab-button inline-block p-4 border-b-2 border-transparent text-gray-500 rounded-t-lg hover:text-gray-600 hover:border-gray-300" 
+                            onclick="switchTab('patient-data')" 
+                            role="tab" 
+                            aria-controls="patient-data-tab" 
+                            aria-selected="false">
+                        <i class="fas fa-table mr-2"></i>Patient Data
+                    </button>
+                </li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Dashboard Tab -->
+        <div id="dashboard-tab" class="tab-content active">
+        
+        <!-- Section 1: Patient Baseline Overview -->
+        <section class="mb-8">
+            <div class="section-card">
+                <div class="flex items-center mb-6">
+                    <i class="fas fa-users text-2xl text-blue-600 mr-3"></i>
+                    <h2 class="text-xl font-semibold text-gray-900">1. Patient Baseline Overview</h2>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-6">
+                    <div class="stat-card">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm opacity-80">จำนวนผู้ป่วยทั้งหมด</p>
+                                <p class="text-3xl font-bold" id="totalCases">50</p>
+                            </div>
+                            <i class="fas fa-user-friends text-2xl opacity-70"></i>
+                        </div>
+                    </div>
+                    
+                    <div class="kpi-card">
+                        <p class="text-sm opacity-80">อายุเฉลี่ย</p>
+                        <p class="text-2xl font-bold" id="avgAge">-</p>
+                        <p class="text-xs opacity-70">ปี</p>
+                    </div>
+                    
+                    <div class="kpi-card">
+                        <p class="text-sm opacity-80">BMI เฉลี่ย</p>
+                        <p class="text-2xl font-bold" id="avgBMI">-</p>
+                        <p class="text-xs opacity-70">kg/m²</p>
+                    </div>
+                    
+                    <div class="kpi-card">
+                        <p class="text-sm opacity-80">เพศหญิง</p>
+                        <p class="text-2xl font-bold" id="femalePercent">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                    </div>
+                </div>
+                
+                <!-- Enhanced Risk Factor KPIs -->
+                <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+                    <div class="kpi-card bg-gradient-to-br from-red-500 to-red-600 text-white">
+                        <div class="flex items-center justify-center mb-2">
+                            <i class="fas fa-exclamation-triangle text-xl opacity-80"></i>
+                        </div>
+                        <p class="text-xs opacity-80 mb-1">Malnutrition</p>
+                        <p class="text-2xl font-bold" id="malnutritionPercent">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                    </div>
+                    
+                    <div class="kpi-card bg-gradient-to-br from-orange-500 to-orange-600 text-white">
+                        <div class="flex items-center justify-center mb-2">
+                            <i class="fas fa-tint text-xl opacity-80"></i>
+                        </div>
+                        <p class="text-xs opacity-80 mb-1">Anemia</p>
+                        <p class="text-2xl font-bold" id="anemiaPercent">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                    </div>
+                    
+                    <div class="kpi-card bg-gradient-to-br from-purple-500 to-purple-600 text-white">
+                        <div class="flex items-center justify-center mb-2">
+                            <i class="fas fa-shield-virus text-xl opacity-80"></i>
+                        </div>
+                        <p class="text-xs opacity-80 mb-1">Immunocomp.</p>
+                        <p class="text-2xl font-bold" id="immunocompPercent">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                    </div>
+                    
+                    <div class="kpi-card bg-gradient-to-br from-blue-500 to-blue-600 text-white">
+                        <div class="flex items-center justify-center mb-2">
+                            <i class="fas fa-kidneys text-xl opacity-80"></i>
+                        </div>
+                        <p class="text-xs opacity-80 mb-1">CKD</p>
+                        <p class="text-2xl font-bold" id="ckdPercent">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                    </div>
+                    
+                    <div class="kpi-card bg-gradient-to-br from-green-500 to-green-600 text-white">
+                        <div class="flex items-center justify-center mb-2">
+                            <i class="fas fa-cookie-bite text-xl opacity-80"></i>
+                        </div>
+                        <p class="text-xs opacity-80 mb-1">Diabetes</p>
+                        <p class="text-2xl font-bold" id="diabetesPercent">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">การแจกแจงตามอายุและเพศ</h3>
+                        <div class="chart-container">
+                            <canvas id="ageGenderChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">ASA Classification Distribution</h3>
+                        <div class="chart-container">
+                            <canvas id="asaDistributionChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Laboratory Values Distribution</h3>
+                        <div class="chart-container">
+                            <canvas id="labValuesChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Smoking Behavior</h3>
+                        <div class="chart-container">
+                            <canvas id="smokingBehaviorChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Pre-operative Risk Factors Overview</h3>
+                        <div class="chart-container">
+                            <canvas id="riskFactorsChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Pre-operative Care Compliance -->
+        <section class="mb-8">
+            <div class="section-card">
+                <div class="flex items-center mb-6">
+                    <i class="fas fa-clipboard-check text-2xl text-green-600 mr-3"></i>
+                    <h2 class="text-xl font-semibold text-gray-900">2. Pre-operative Care Compliance</h2>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-6">
+                    <div class="kpi-card status-indicator">
+                        <p class="text-sm opacity-80">CHG Bath Advice</p>
+                        <p class="text-2xl font-bold" id="chgAdvicePercent">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                        <div class="progress-bar">
+                            <div class="progress-bar-fill" id="chgAdviceProgress" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="kpi-card status-indicator">
+                        <p class="text-sm opacity-80">CHG Bath Done</p>
+                        <p class="text-2xl font-bold" id="chgDonePercent">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                        <div class="progress-bar">
+                            <div class="progress-bar-fill" id="chgDoneProgress" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="kpi-card status-indicator">
+                        <p class="text-sm opacity-80">Antibiotic Prophylaxis</p>
+                        <p class="text-2xl font-bold" id="antibioticPercent">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                        <div class="progress-bar">
+                            <div class="progress-bar-fill" id="antibioticProgress" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="kpi-card status-indicator">
+                        <p class="text-sm opacity-80">P/I ครบถ้วน</p>
+                        <p class="text-2xl font-bold" id="piCompletePercent">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                        <div class="progress-bar">
+                            <div class="progress-bar-fill" id="piCompleteProgress" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Pre-operative Care Compliance</h3>
+                        <div class="chart-container">
+                            <canvas id="preOpComplianceChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Hair Removal Methods</h3>
+                        <div class="chart-container">
+                            <canvas id="hairRemovalChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Pre-operative Wound Presence</h3>
+                        <div class="chart-container">
+                            <canvas id="preOpWoundChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Fasting Glucose Distribution</h3>
+                        <div class="chart-container">
+                            <canvas id="fastingGlucoseChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Intra-operative Risk Indicators -->
+        <section class="mb-8">
+            <div class="section-card">
+                <div class="flex items-center mb-6">
+                    <i class="fas fa-procedures text-2xl text-red-600 mr-3"></i>
+                    <h2 class="text-xl font-semibold text-gray-900">3. Intra-operative Risk Indicators</h2>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-6">
+                    <div class="risk-card">
+                        <p class="text-sm opacity-80">ระยะเวลาผ่าตัดเฉลี่ย</p>
+                        <p class="text-2xl font-bold" id="avgSurgeryDuration">-</p>
+                        <p class="text-xs opacity-70">นาที</p>
+                    </div>
+                    
+                    <div class="risk-card">
+                        <p class="text-sm opacity-80">Blood Loss > 500mL</p>
+                        <p class="text-2xl font-bold" id="highBloodLossPercent">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                    </div>
+                    
+                    <div class="risk-card">
+                        <p class="text-sm opacity-80">Hypothermia < 36°C</p>
+                        <p class="text-2xl font-bold" id="hypothermiaPercent">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                    </div>
+                    
+                    <div class="risk-card">
+                        <p class="text-sm opacity-80">Hyperglycemia > 180mg/dL</p>
+                        <p class="text-2xl font-bold" id="hyperglycemiaPercent">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">การแจกแจงระยะเวลาผ่าตัด</h3>
+                        <div class="chart-container">
+                            <canvas id="surgeryDurationChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Blood Loss Distribution</h3>
+                        <div class="chart-container">
+                            <canvas id="bloodLossChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Antibiotic Timing Distribution</h3>
+                        <div class="chart-container">
+                            <canvas id="antibioticTimingChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Intra-operative Glucose Distribution</h3>
+                        <div class="chart-container">
+                            <canvas id="intraOpGlucoseChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Temperature Trend</h3>
+                        <div class="chart-container">
+                            <canvas id="temperatureTrendChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Operation Duration vs Blood Loss</h3>
+                        <div class="chart-container">
+                            <canvas id="durationVsBloodLossChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: Post-operative Care Compliance -->
+        <section class="mb-8">
+            <div class="section-card">
+                <div class="flex items-center mb-6">
+                    <i class="fas fa-band-aid text-2xl text-purple-600 mr-3"></i>
+                    <h2 class="text-xl font-semibold text-gray-900">4. Post-operative Care Compliance</h2>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-6">
+                    <div class="kpi-card">
+                        <p class="text-sm opacity-80">Aseptic Wound Care</p>
+                        <p class="text-2xl font-bold" id="asepticCarePercent">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                    </div>
+                    
+                    <div class="kpi-card">
+                        <p class="text-sm opacity-80">Complete Assessment</p>
+                        <p class="text-2xl font-bold" id="completeAssessmentPercent">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                    </div>
+                    
+                    <div class="kpi-card">
+                        <p class="text-sm opacity-80">Reinforce Education</p>
+                        <p class="text-2xl font-bold" id="reinforceEducationPercent">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                    </div>
+                    
+                    <div class="kpi-card">
+                        <p class="text-sm opacity-80">Follow-up Call</p>
+                        <p class="text-2xl font-bold" id="followUpPercent">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                    </div>
+                </div>
+                
+                <div class="chart-container">
+                    <canvas id="postOpComplianceChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 5: Outcomes (NSO) -->
+        <section class="mb-8">
+            <div class="section-card">
+                <div class="flex items-center mb-6">
+                    <i class="fas fa-chart-bar text-2xl text-indigo-600 mr-3"></i>
+                    <h2 class="text-xl font-semibold text-gray-900">5. Outcomes (NSO)</h2>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+                    <div class="outcome-card">
+                        <p class="text-sm opacity-80">SSI Incidence Rate</p>
+                        <p class="text-3xl font-bold text-red-600" id="ssiRate">-</p>
+                        <p class="text-xs opacity-70">%</p>
+                    </div>
+                    
+                    <div class="outcome-card">
+                        <p class="text-sm opacity-80">Patient Satisfaction</p>
+                        <p class="text-3xl font-bold text-green-600" id="avgSatisfaction">-</p>
+                        <p class="text-xs opacity-70">/ 5.0</p>
+                    </div>
+                    
+                    <div class="outcome-card">
+                        <p class="text-sm opacity-80">Cases with SSI</p>
+                        <p class="text-3xl font-bold text-orange-600" id="ssiCases">-</p>
+                        <p class="text-xs opacity-70">จาก <span id="totalForSSI">50</span> คน</p>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-1 gap-6 mb-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">SSI Classification</h3>
+                        <div class="chart-container">
+                            <canvas id="ssiClassificationChart"></canvas>
+                        </div>
+                        <div class="mt-4 p-4 bg-blue-50 rounded-lg">
+                            <p class="text-sm text-gray-700">
+                                <i class="fas fa-info-circle text-blue-500 mr-2"></i>
+                                <strong>การแปลผล:</strong> SSI ทั้งหมด 13 เคส เป็น Superficial SSI (การติดเชื้อผิวเผิน) ทั้งหมด 
+                                ซึ่งมีโอกาสรักษาหายได้ดีและมี morbidity ต่ำกว่า Deep หรือ Organ-space SSI
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">SSI Onset Interval</h3>
+                        <div class="chart-container">
+                            <canvas id="ssiOnsetChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Length of Stay Distribution</h3>
+                        <div class="chart-container">
+                            <canvas id="losChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Patient Satisfaction - Instruction</h3>
+                        <div class="chart-container">
+                            <canvas id="satisfactionInstructionChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Patient Satisfaction - Wound Care</h3>
+                        <div class="chart-container">
+                            <canvas id="satisfactionWoundCareChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">SSI vs Laboratory Values</h3>
+                        <div class="chart-container">
+                            <canvas id="ssiVsLabChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">SSI vs ASA Classification</h3>
+                        <div class="chart-container">
+                            <canvas id="ssiVsAsaChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Pre-operative Wound Status vs SSI Risk</h3>
+                        <div class="chart-container">
+                            <canvas id="preOpWoundVsSSIChart"></canvas>
+                        </div>
+                        <div class="mt-4 p-4 bg-yellow-50 rounded-lg">
+                            <p class="text-sm text-gray-700">
+                                <i class="fas fa-info-circle text-yellow-500 mr-2"></i>
+                                <strong>การแปลผล:</strong> แสดงความสัมพันธ์ระหว่างสถานะแผลก่อนผ่าตัด (Clean, Clean-Contaminated, Contaminated) 
+                                กับอัตราการเกิด SSI - ยืนยันว่า wound classification เป็น predictor ที่สำคัญ
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 6: SSI Root Cause Analysis -->
+        <section class="mb-8">
+            <div class="section-card">
+                <div class="flex items-center mb-6">
+                    <i class="fas fa-search text-2xl text-red-600 mr-3"></i>
+                    <h2 class="text-xl font-semibold text-gray-900">6. SSI Root Cause Analysis (26% SSI Rate)</h2>
+                </div>
+
+                <!-- SSI Analysis Summary Cards -->
+                <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-6">
+                    <div class="bg-gradient-to-br from-red-500 to-red-600 text-white p-4 rounded-lg text-center">
+                        <i class="fas fa-exclamation-triangle text-2xl mb-2"></i>
+                        <p class="text-xs opacity-80 mb-1">SSI Cases</p>
+                        <p class="text-2xl font-bold" id="totalSSICases">13</p>
+                        <p class="text-xs opacity-70">จาก 50 คน</p>
+                    </div>
+                    
+                    <div class="bg-gradient-to-br from-orange-500 to-orange-600 text-white p-4 rounded-lg text-center">
+                        <i class="fas fa-chart-line text-2xl mb-2"></i>
+                        <p class="text-xs opacity-80 mb-1">Top Risk Factor</p>
+                        <p class="text-lg font-bold" id="topRiskFactor">-</p>
+                        <p class="text-xs opacity-70" id="topRiskRate">-</p>
+                    </div>
+                    
+                    <div class="bg-gradient-to-br from-purple-500 to-purple-600 text-white p-4 rounded-lg text-center">
+                        <i class="fas fa-clipboard-check text-2xl mb-2"></i>
+                        <p class="text-xs opacity-80 mb-1">Top Compliance Issue</p>
+                        <p class="text-lg font-bold" id="topComplianceIssue">-</p>
+                        <p class="text-xs opacity-70" id="topComplianceRate">-</p>
+                    </div>
+                    
+                    <div class="bg-gradient-to-br from-indigo-500 to-indigo-600 text-white p-4 rounded-lg text-center">
+                        <i class="fas fa-procedures text-2xl mb-2"></i>
+                        <p class="text-xs opacity-80 mb-1">Top Intra-op Risk</p>
+                        <p class="text-lg font-bold" id="topIntraOpRisk">-</p>
+                        <p class="text-xs opacity-70" id="topIntraOpRate">-</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">🎯 Risk Factor Analysis</h3>
+                        <div class="chart-container">
+                            <canvas id="riskFactorAnalysisChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">⚠️ Process Compliance Failures</h3>
+                        <div class="chart-container">
+                            <canvas id="complianceFailureChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">🏥 Intra-operative Risk Analysis</h3>
+                        <div class="chart-container">
+                            <canvas id="intraOpRiskAnalysisChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">📊 Multivariate Risk Score</h3>
+                        <div class="chart-container">
+                            <canvas id="multivariateRiskChart"></canvas>
+                        </div>
+                        <div class="mt-4 p-4 bg-blue-50 rounded-lg">
+                            <h4 class="text-sm font-semibold text-blue-800 mb-3">
+                                <i class="fas fa-calculator text-blue-600 mr-2"></i>การคำนวณ Risk Score (0-16 คะแนน):
+                            </h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs text-blue-700">
+                                <div>
+                                    <strong class="text-blue-800">Demographics (0-3):</strong>
+                                    <ul class="ml-2 mt-1 space-y-1">
+                                        <li>• อายุ >65 ปี = +1</li>
+                                        <li>• เพศหญิง = +1</li>
+                                        <li>• BMI >30 = +1</li>
+                                    </ul>
+                                </div>
+                                <div>
+                                    <strong class="text-blue-800">Comorbidities (0-5):</strong>
+                                    <ul class="ml-2 mt-1 space-y-1">
+                                        <li>• Diabetes = +1</li>
+                                        <li>• Hypertension = +1</li>
+                                        <li>• CKD = +1</li>
+                                        <li>• COPD = +1</li>
+                                        <li>• Anemia = +1</li>
+                                    </ul>
+                                </div>
+                                <div>
+                                    <strong class="text-blue-800">Process Failures (0-5):</strong>
+                                    <ul class="ml-2 mt-1 space-y-1">
+                                        <li>• CHG bath ไม่ทำ = +1</li>
+                                        <li>• Antibiotic ไม่ได้ = +1</li>
+                                        <li>• PI wound care ไม่ได้ = +1</li>
+                                        <li>• Aseptic care ไม่ได้ = +1</li>
+                                        <li>• Follow-up ไม่ได้ = +1</li>
+                                    </ul>
+                                </div>
+                                <div>
+                                    <strong class="text-blue-800">Intra-op Risks (0-3):</strong>
+                                    <ul class="ml-2 mt-1 space-y-1">
+                                        <li>• ผ่าตัด >120 นาที = +1</li>
+                                        <li>• เลือดเสีย >500 mL = +1</li>
+                                        <li>• Glucose >180 mg/dL = +1</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="mt-3 p-2 bg-blue-100 rounded text-xs text-blue-800">
+                                <strong>การแปลผล:</strong> 0-2 = Low Risk | 3-5 = Medium Risk | 6+ = High Risk
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-6 mb-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">🔄 Process Failure Analysis</h3>
+                        <div class="chart-container">
+                            <canvas id="processFailureAnalysisChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Key Findings Summary -->
+                <div class="bg-gray-50 p-6 rounded-lg">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">
+                        <i class="fas fa-lightbulb text-yellow-500 mr-2"></i>Key Findings & Recommendations
+                    </h3>
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div>
+                            <h4 class="font-semibold text-red-600 mb-2">🔴 High-Risk Factors</h4>
+                            <ul id="highRiskFactors" class="text-sm text-gray-700 space-y-1">
+                                <li>• Loading analysis...</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-orange-600 mb-2">🟡 Process Improvements</h4>
+                            <ul id="processImprovements" class="text-sm text-gray-700 space-y-1">
+                                <li>• Loading analysis...</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-blue-600 mb-2">🔵 Quality Measures</h4>
+                            <ul id="qualityMeasures" class="text-sm text-gray-700 space-y-1">
+                                <li>• Loading analysis...</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 7: Benchmarking & Drill-down -->
+        <section class="mb-8">
+            <div class="section-card">
+                <div class="flex items-center mb-6">
+                    <i class="fas fa-analytics text-2xl text-teal-600 mr-3"></i>
+                    <h2 class="text-xl font-semibold text-gray-900">7. Benchmarking & Drill-down Analysis</h2>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Compliance vs SSI Outcome</h3>
+                        <div class="chart-container">
+                            <canvas id="complianceVsSSIChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Process Bundle Compliance</h3>
+                        <div class="chart-container">
+                            <canvas id="processBundleChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Risk Factor Analysis</h3>
+                        <div class="chart-container">
+                            <canvas id="riskAnalysisChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">Multifactor Risk Assessment</h3>
+                        <div class="chart-container">
+                            <canvas id="multifactorRiskChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-6">
+                    <div>
+                        <h3 class="text-lg font-medium mb-3">SSI vs Process Compliance Trend</h3>
+                        <div class="chart-container">
+                            <canvas id="ssiComplianceTrendChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        </div>
+        <!-- End Dashboard Tab -->
+
+        <!-- Patient Data Tab -->
+        <div id="patient-data-tab" class="tab-content hidden">
+            <div class="section-card">
+                <div class="flex items-center justify-between mb-6">
+                    <div class="flex items-center">
+                        <i class="fas fa-table text-2xl text-blue-600 mr-3"></i>
+                        <h2 class="text-xl font-semibold text-gray-900">Patient Data Table</h2>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button onclick="exportPatientData()" class="interactive-button text-sm px-3 py-2">
+                            <i class="fas fa-file-csv mr-1"></i> Export CSV
+                        </button>
+                        <button onclick="refreshPatientData()" class="interactive-button text-sm px-3 py-2">
+                            <i class="fas fa-sync-alt mr-1"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Search and Filter Controls -->
+                <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-6">
+                    <div>
+                        <label for="searchInput" class="block text-sm font-medium text-gray-700 mb-2">ค้นหาผู้ป่วย</label>
+                        <input type="text" 
+                               id="searchInput" 
+                               placeholder="ค้นหาจาก Patient ID..." 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               onkeyup="filterPatientData()">
+                    </div>
+                    
+                    <div>
+                        <label for="ageFilter" class="block text-sm font-medium text-gray-700 mb-2">ช่วงอายุ</label>
+                        <select id="ageFilter" 
+                                class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                onchange="filterPatientData()">
+                            <option value="">ทุกช่วงอายุ</option>
+                            <option value="<30">น้อยกว่า 30 ปี</option>
+                            <option value="30-50">30-50 ปี</option>
+                            <option value="51-70">51-70 ปี</option>
+                            <option value=">70">มากกว่า 70 ปี</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label for="ssiFilter" class="block text-sm font-medium text-gray-700 mb-2">SSI Status</label>
+                        <select id="ssiFilter" 
+                                class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                onchange="filterPatientData()">
+                            <option value="">ทั้งหมด</option>
+                            <option value="0">No SSI</option>
+                            <option value="1">SSI</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label for="genderFilter" class="block text-sm font-medium text-gray-700 mb-2">เพศ</label>
+                        <select id="genderFilter" 
+                                class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                onchange="filterPatientData()">
+                            <option value="">ทุกเพศ</option>
+                            <option value="1">ชาย</option>
+                            <option value="2">หญิง</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Advanced Filters -->
+                <div class="bg-gray-50 p-4 rounded-lg mb-6" id="advanced-filters">
+                    <h3 class="text-md font-semibold text-gray-700 mb-3">🔍 Advanced Filters</h3>
+                    <div class="grid grid-cols-2 lg:grid-cols-6 gap-4">
+                        <div>
+                            <label for="genderFilterAdv" class="block text-sm font-medium text-gray-600 mb-1">เพศ</label>
+                            <select id="genderFilterAdv" class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" onchange="applyAdvancedFilters()">
+                                <option value="">ทั้งหมด</option>
+                                <option value="1">ชาย</option>
+                                <option value="2">หญิง</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label for="ageRangeFilter" class="block text-sm font-medium text-gray-600 mb-1">ช่วงอายุ</label>
+                            <select id="ageRangeFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" onchange="applyAdvancedFilters()">
+                                <option value="">ทั้งหมด</option>
+                                <option value="18-30">18-30 ปี</option>
+                                <option value="31-45">31-45 ปี</option>
+                                <option value="46-60">46-60 ปี</option>
+                                <option value="61-75">61-75 ปี</option>
+                                <option value="76+">76+ ปี</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label for="asaFilter" class="block text-sm font-medium text-gray-600 mb-1">ASA Class</label>
+                            <select id="asaFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" onchange="applyAdvancedFilters()">
+                                <option value="">ทั้งหมด</option>
+                                <option value="I">ASA I</option>
+                                <option value="II">ASA II</option>
+                                <option value="III">ASA III</option>
+                                <option value="IV">ASA IV</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label for="dmFilter" class="block text-sm font-medium text-gray-600 mb-1">Diabetes</label>
+                            <select id="dmFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" onchange="applyAdvancedFilters()">
+                                <option value="">ทั้งหมด</option>
+                                <option value="1">มี DM</option>
+                                <option value="0">ไม่มี DM</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label for="smokingFilter" class="block text-sm font-medium text-gray-600 mb-1">Smoking</label>
+                            <select id="smokingFilter" class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" onchange="applyAdvancedFilters()">
+                                <option value="">ทั้งหมด</option>
+                                <option value="1">สูบบุหรี่</option>
+                                <option value="0">ไม่สูบบุหรี่</option>
+                            </select>
+                        </div>
+                        
+                        <div class="flex items-end">
+                            <button onclick="clearAllFilters()" class="w-full px-3 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 text-sm transition-colors">
+                                <i class="fas fa-times mr-1"></i> Clear All
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Enhanced KPI Cards Row -->
+                <div class="grid grid-cols-2 lg:grid-cols-6 gap-4 mb-6" id="kpi-row">
+                    <div class="kpi-card-enhanced bg-gradient-to-br from-blue-500 to-blue-600 text-white p-4 rounded-lg text-center shadow-lg">
+                        <div class="flex items-center justify-center mb-2">
+                            <i class="fas fa-users text-2xl opacity-80"></i>
+                        </div>
+                        <p class="text-xs opacity-80 mb-1">จำนวนผู้ป่วยทั้งหมด</p>
+                        <p class="text-2xl font-bold" id="totalPatientsKPI">50</p>
+                        <p class="text-xs opacity-70">คน</p>
+                    </div>
+                    
+                    <div class="kpi-card-enhanced bg-gradient-to-br from-green-500 to-green-600 text-white p-4 rounded-lg text-center shadow-lg">
+                        <div class="flex items-center justify-center mb-2">
+                            <i class="fas fa-birthday-cake text-2xl opacity-80"></i>
+                        </div>
+                        <p class="text-xs opacity-80 mb-1">อายุเฉลี่ย</p>
+                        <p class="text-2xl font-bold" id="meanAgeKPI">0</p>
+                        <p class="text-xs opacity-70">ปี</p>
+                    </div>
+                    
+                    <div class="kpi-card-enhanced bg-gradient-to-br from-purple-500 to-purple-600 text-white p-4 rounded-lg text-center shadow-lg">
+                        <div class="flex items-center justify-center mb-2">
+                            <i class="fas fa-weight text-2xl opacity-80"></i>
+                        </div>
+                        <p class="text-xs opacity-80 mb-1">BMI เฉลี่ย</p>
+                        <p class="text-2xl font-bold" id="meanBMIKPI">0</p>
+                        <p class="text-xs opacity-70">kg/m²</p>
+                    </div>
+                    
+                    <div class="kpi-card-enhanced bg-gradient-to-br from-pink-500 to-pink-600 text-white p-4 rounded-lg text-center shadow-lg">
+                        <div class="flex items-center justify-center mb-2">
+                            <i class="fas fa-venus text-2xl opacity-80"></i>
+                        </div>
+                        <p class="text-xs opacity-80 mb-1">สัดส่วนเพศหญิง</p>
+                        <p class="text-2xl font-bold" id="femalePercentKPI">0</p>
+                        <p class="text-xs opacity-70">%</p>
+                    </div>
+                    
+                    <div class="kpi-card-enhanced bg-gradient-to-br from-red-500 to-red-600 text-white p-4 rounded-lg text-center shadow-lg">
+                        <div class="flex items-center justify-center mb-2">
+                            <i class="fas fa-exclamation-triangle text-2xl opacity-80"></i>
+                        </div>
+                        <p class="text-xs opacity-80 mb-1">SSI Cases</p>
+                        <p class="text-2xl font-bold" id="ssiCasesKPI">0</p>
+                        <p class="text-xs opacity-70">คน</p>
+                    </div>
+                    
+                    <div class="kpi-card-enhanced bg-gradient-to-br from-indigo-500 to-indigo-600 text-white p-4 rounded-lg text-center shadow-lg">
+                        <div class="flex items-center justify-center mb-2">
+                            <i class="fas fa-shield-alt text-2xl opacity-80"></i>
+                        </div>
+                        <p class="text-xs opacity-80 mb-1">No SSI</p>
+                        <p class="text-2xl font-bold" id="noSSICasesKPI">0</p>
+                        <p class="text-xs opacity-70">คน</p>
+                    </div>
+                </div>
+
+                <!-- Patient Baseline Overview Charts -->
+                <div class="bg-white p-6 rounded-lg shadow-lg mb-6" id="baseline-charts">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">
+                        <i class="fas fa-chart-bar text-blue-600 mr-2"></i>Patient Baseline Overview
+                    </h3>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div>
+                            <h4 class="text-md font-medium text-gray-700 mb-3">Age Distribution (Histogram)</h4>
+                            <div class="chart-container-small">
+                                <canvas id="ageHistogramChart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <h4 class="text-md font-medium text-gray-700 mb-3">ASA Classification</h4>
+                            <div class="chart-container-small">
+                                <canvas id="asaClassChart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <h4 class="text-md font-medium text-gray-700 mb-3">Comorbidities</h4>
+                            <div class="chart-container-small">
+                                <canvas id="comorbiditiesChart"></canvas>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <h4 class="text-md font-medium text-gray-700 mb-3">Smoking Status</h4>
+                            <div class="chart-container-small">
+                                <canvas id="smokingStatusChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pagination Controls -->
+                <div class="flex justify-between items-center mb-4">
+                    <div class="flex items-center space-x-2">
+                        <label for="rowsPerPage" class="text-sm text-gray-700">แสดงต่อหน้า:</label>
+                        <select id="rowsPerPage" 
+                                class="px-2 py-1 border border-gray-300 rounded text-sm"
+                                onchange="changeRowsPerPage()">
+                            <option value="10">10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                    </div>
+                    
+                    <div class="flex items-center space-x-2">
+                        <button id="prevPage" 
+                                onclick="changePage(-1)" 
+                                class="px-3 py-1 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 disabled:opacity-50"
+                                disabled>
+                            <i class="fas fa-chevron-left"></i> ก่อนหน้า
+                        </button>
+                        <span id="pageInfo" class="text-sm text-gray-600">หน้า 1 จาก 1</span>
+                        <button id="nextPage" 
+                                onclick="changePage(1)" 
+                                class="px-3 py-1 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 disabled:opacity-50"
+                                disabled>
+                            ถัดไป <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Patient Data Table -->
+                <div class="overflow-x-auto bg-white rounded-lg border border-gray-200">
+                    <table id="patientTable" class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr id="tableHeader">
+                                <!-- Table headers will be populated by JavaScript -->
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="bg-white divide-y divide-gray-200">
+                            <!-- Table rows will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Loading State -->
+                <div id="tableLoading" class="text-center py-8 hidden">
+                    <i class="fas fa-spinner fa-spin text-2xl text-gray-400"></i>
+                    <p class="text-gray-500 mt-2">กำลังโหลดข้อมูล...</p>
+                </div>
+
+                <!-- No Data State -->
+                <div id="noDataMessage" class="text-center py-8 hidden">
+                    <i class="fas fa-search text-4xl text-gray-300 mb-4"></i>
+                    <p class="text-gray-500">ไม่พบข้อมูลผู้ป่วยที่ตรงกับเงื่อนไขการค้นหา</p>
+                </div>
+            </div>
+        </div>
+        <!-- End Patient Data Tab -->
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex justify-between items-center text-sm text-gray-600">
+                <p>&copy; 2024 SSI-NSO Dashboard - Total Hip Arthroplasty Project</p>
+                <p>Data source: Patient Surgical Data (50 patients)</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- JavaScript -->
+    <script src="js/data-processor.js"></script>
+    <script src="js/charts.js"></script>
+    <script src="js/advanced-features.js"></script>
+    <script src="js/ssi-analysis.js"></script>
+    <script src="js/patient-data.js"></script>
+    <script src="js/dashboard.js"></script>
+</body>
+</html>
